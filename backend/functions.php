@@ -121,7 +121,7 @@ if (!function_exists('updateData')) {
 if (!function_exists('sendEmail')) {
     function sendEmail($to, $subject, $body)
     {
-        $SMTP_USER = 'association.joudhour@gmail.com';
+        $SMTP_USER = 'abidi.saif90@gmail.com';
         $SMTP_PASS = getenv('SIFONET_SMTP_PASS') ?: '';
         $base = __DIR__ . '/phpmailer/src/';
 
