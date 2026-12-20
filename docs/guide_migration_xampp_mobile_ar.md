@@ -1,253 +1,313 @@
-flutter run --debug -d 670d485a
+# Guide de fonctionnement local et de déploiement – Sifonet
 
+> **Note :** Le suffixe `_ar` du nom de ce fichier est conservé pour des raisons de compatibilité avec le chemin historique du projet. Le présent document est rédigé en français.
 
+## 1. Présentation et architecture du projet
 
+Sifonet est une application e-commerce composée de trois éléments principaux :
 
+1. **Application mobile Flutter** : située dans `mobile/`.
+2. **API Backend PHP** : située dans `backend/`.
+3. **Base de données MySQL/MariaDB** : structure documentée dans `database/schema.sql`.
 
-
-
-
-
-
-
-Get-Content C:\xampp\mysql\data\mysql_error.log -Tail 30
-
-# Guide de fonctionnement local et de retour en hébergement - Sifonet
-
-> **Note sur le nom du fichier** : ce fichier porte encore le suffixe `_ar` pour conserver le chemin historique du projet. Son contenu est volontairement rédigé en français.
-
-## 1. Architecture actuelle
-
-Sifonet est composé de trois parties qui doivent pouvoir communiquer :
-
-1. **Application Flutter** : code dans `lib/`.
-2. **API PHP** : copie locale dans `docs/sifonet/`.
-3. **Base MySQL/MariaDB** : structure et données initiales dans `docs/cgqrzvyracines.sql`.
-
-L'application ne se connecte pas directement à MySQL. Le chemin est toujours :
+L'application Flutter ne communique pas directement avec MySQL. Les échanges passent par l'API PHP :
 
 ```text
-Flutter -> API PHP/Apache -> MySQL
+Application Flutter
+        |
+        v
+   API PHP / Apache
+        |
+        v
+    MySQL / MariaDB
 ```
 
-Les URL de l'API sont construites à partir de la constante `AppLink.server`. Cette constante existe dans les trois fichiers suivants :
-
-- `lib/linkapi.dart` : application client ;
-- `lib/modules/admin/linkapi.dart` : application administration ;
-- `lib/modules/delivery/linkapi.dart` : application livraison.
-
-La valeur locale actuellement utilisée est :
+### 1.1 Organisation du dépôt
 
 ```text
-http://192.168.1.173:8080/sifonet
+Sifonet/
+├── mobile/       # Application Flutter
+├── backend/      # API PHP et modules fonctionnels
+├── database/     # Structure SQL de la base de données
+├── docs/         # Documentation du projet
+└── tools/        # Outils et scripts auxiliaires
 ```
 
-Le dossier `docs/sifonet` doit donc être publié par Apache sous le nom `sifonet`.
+### 1.2 Organisation du Backend
 
-## 2. Préparer XAMPP
+Le Backend comprend notamment les modules suivants :
 
-### 2.1 Installer et démarrer les services
+| Module            | Fonctionnalités principales                |
+| ----------------- | ------------------------------------------ |
+| `auth/`           | Authentification des utilisateurs          |
+| `admin/`          | Administration, statistiques et gestion    |
+| `delivery/`       | Authentification et gestion des livraisons |
+| `items/`          | Consultation et recherche des produits     |
+| `categories/`     | Consultation des catégories                |
+| `cart/`           | Gestion du panier                          |
+| `favorite/`       | Gestion des favoris                        |
+| `orders/`         | Commandes et suivi                         |
+| `address/`        | Gestion des adresses                       |
+| `forgetpassword/` | Réinitialisation des mots de passe         |
+| `phpmailer/`      | Envoi de courriers électroniques           |
 
-Installer XAMPP sur l'ordinateur qui héberge l'API, puis ouvrir le panneau XAMPP et démarrer :
+Le Backend contient également des fichiers PHP à sa racine, notamment `connect.php`, `functions.php`, `home.php`, `notification.php`, `offers.php` et `rating.php`.
 
-- **Apache** ;
-- **MySQL**.
+## 2. Préparer l'environnement local
 
-Le port HTTP utilisé par l'application est `8080`. Il faut donc vérifier la configuration Apache :
+### 2.1 Prérequis
 
-- soit Apache écoute directement sur `8080` ;
-- soit Apache écoute sur un autre port, par exemple `80`, et la valeur de `AppLink.server` doit utiliser ce port.
+L'environnement de développement utilise notamment :
 
-Dans XAMPP, un port occupé est généralement indiqué dans le panneau. En cas de doute, ouvrir dans un navigateur sur le PC serveur :
+- Flutter et Dart ;
+- Android Studio ou Visual Studio Code ;
+- PHP et Apache via XAMPP ;
+- MySQL ou MariaDB ;
+- phpMyAdmin ;
+- Git.
+
+### 2.2 Démarrer XAMPP
+
+Démarrer les services suivants depuis le panneau de contrôle XAMPP :
+
+- Apache ;
+- MySQL.
+
+Dans l'environnement local actuellement documenté :
+
+- Apache est accessible sur le port `8080` ;
+- MySQL est accessible sur le port `3307`.
+
+Ces ports doivent être vérifiés dans la configuration effective de XAMPP avant toute utilisation.
+
+### 2.3 Installer le Backend dans Apache
+
+Le dépôt contient les fichiers PHP dans :
 
 ```text
-http://localhost:8080/
+backend/
 ```
 
-Si cette adresse ne répond pas, tester le port effectivement affiché par XAMPP.
-
-### 2.2 Copier l'API PHP
-
-Copier le dossier :
-
-```text
-docs/sifonet
-```
-
-vers le répertoire web Apache, généralement :
+La copie locale utilisée par Apache se trouve dans :
 
 ```text
 C:\xampp\htdocs\sifonet
 ```
 
-Le fichier suivant doit alors exister :
+Le point d'entrée de la connexion à la base de données est :
 
 ```text
-C:\xampp\htdocs\sifonet\test.php
+C:\xampp\htdocs\sifonet\connect.php
 ```
 
-Le dossier `phpmailer/` doit être copié lui aussi, car il est utilisé pour l'envoi des codes et des messages électroniques.
+Le dossier `phpmailer/` doit également être présent dans le Backend local, car il est utilisé pour l'envoi des courriers électroniques.
 
-### 2.3 Vérifier PHP
+> La copie locale utilisée par Apache et le dossier `backend/` du dépôt GitHub sont deux emplacements distincts. Lorsqu'une modification du Backend est publiée, vérifier que la copie locale utilisée pour les tests correspond bien à la version testée.
 
-L'API utilise PDO MySQL et PHPMailer. Vérifier que les extensions PHP nécessaires sont activées dans `php.ini`, notamment :
+### 2.4 Extensions PHP
 
-- `pdo_mysql` ;
-- `openssl` pour SMTP/TLS ;
+Vérifier que les extensions PHP nécessaires sont activées dans le fichier `php.ini`, notamment :
+
+- `pdo_mysql` pour la connexion MySQL ;
+- `openssl` pour les connexions SMTP/TLS ;
 - `mbstring` si nécessaire à PHPMailer.
 
-Après toute modification de `php.ini`, redémarrer Apache.
+Redémarrer Apache après une modification de `php.ini`.
 
 ## 3. Préparer la base de données
 
 ### 3.1 Créer la base
 
-Ouvrir phpMyAdmin depuis le PC serveur, généralement :
+Ouvrir phpMyAdmin depuis le navigateur :
 
 ```text
 http://localhost:8080/phpmyadmin
 ```
 
-Créer une base nommée exactement :
+Créer une base de données nommée :
 
 ```text
 cgqrzvyracines
 ```
 
-Choisir l'encodage `utf8mb4` si phpMyAdmin propose ce choix.
+Utiliser l'encodage `utf8mb4`.
 
-### 3.2 Importer le fichier SQL
+### 3.2 Importer la structure SQL
 
-Dans phpMyAdmin :
+Le dépôt contient le fichier :
 
-1. sélectionner la base `cgqrzvyracines` ;
+```text
+database/schema.sql
+```
+
+Ce fichier contient la structure de la base de données : tables, index, relations et vues.
+
+**Important : ce fichier est un export de structure uniquement. Il ne contient pas les données réelles des utilisateurs, commandes ou autres enregistrements de production.**
+
+Pour l'importer :
+
+1. sélectionner la base `cgqrzvyracines` dans phpMyAdmin ;
 2. ouvrir l'onglet **Importer** ;
-3. sélectionner `docs/cgqrzvyracines.sql` ;
+3. sélectionner `database/schema.sql` ;
 4. lancer l'importation ;
-5. vérifier que les tables sont présentes.
+5. vérifier la création des tables et des vues.
 
-Le script contient notamment les tables `users`, `admin`, `delivery`, `categories`, `items`, `orders`, `cart`, `favorite`, `address`, `coupon`, `notification` et `producers`, ainsi que plusieurs vues utilisées par l'API.
+Les données nécessaires aux tests doivent être créées séparément, avec des comptes et des enregistrements fictifs.
 
-Le fichier SQL est un export de production. Il peut contenir des données réelles ou sensibles. Pour un environnement de développement, utiliser une copie protégée et remplacer les mots de passe, comptes et données personnelles si nécessaire.
+Certaines vues SQL conservent des informations de définition de leur propriétaire (`DEFINER`). En cas d'erreur de privilèges lors de l'importation sur un autre serveur, vérifier les droits du compte MySQL et la compatibilité de la configuration SQL.
 
-### 3.3 Vérifier la connexion PHP à MySQL
+Ne pas publier de sauvegarde contenant des données personnelles ou des informations de production.
 
-Le fichier `docs/sifonet/connect.php` utilise actuellement :
+## 4. Configuration de la connexion PHP à MySQL
+
+Le fichier local `connect.php` utilise actuellement les paramètres suivants :
 
 ```php
 $dsn = "mysql:host=127.0.0.1;port=3307;dbname=cgqrzvyracines;charset=utf8mb4";
-$user = "root";
-$pass = "";
 ```
 
-Le port `3307` est important. Dans une installation XAMPP standard, MySQL utilise souvent `3306`. Il faut donc faire correspondre la valeur au port réellement affiché par XAMPP :
+Paramètres confirmés dans l'environnement local :
 
-- si MySQL écoute sur `3307`, ne rien changer ;
-- s'il écoute sur `3306`, remplacer `port=3307` par `port=3306` ;
-- si un mot de passe est défini pour `root`, renseigner `$pass` au lieu de le laisser vide.
+| Paramètre          | Valeur                       |
+| ------------------ | ---------------------------- |
+| Hôte               | `127.0.0.1`                  |
+| Port MySQL         | `3307`                       |
+| Base               | `cgqrzvyracines`             |
+| Encodage           | `utf8mb4`                    |
+| Utilisateur local  | `root`                       |
+| Mot de passe local | Selon la configuration XAMPP |
 
-Ne pas exposer ce fichier publiquement avec des identifiants de production.
+Les identifiants locaux ne doivent pas être considérés comme des identifiants de production.
 
-## 4. Configurer l'adresse réseau de Flutter
+Pour un hébergement en ligne, utiliser un compte MySQL dédié, un mot de passe robuste et les paramètres fournis par l'hébergeur.
 
-### 4.1 Trouver l'adresse IPv4 du PC
+## 5. Configurer l'adresse de l'API dans Flutter
 
-Sur Windows, exécuter :
+L'adresse de l'API est définie dans trois fichiers du projet Flutter :
+
+```text
+mobile/lib/linkapi.dart
+mobile/lib/modules/admin/linkapi.dart
+mobile/lib/modules/delivery/linkapi.dart
+```
+
+La valeur locale actuellement utilisée est :
+
+```text
+http://192.168.1.100:8080/sifonet
+```
+
+Cette adresse correspond à l'environnement local documenté. L'adresse IP peut changer selon le réseau.
+
+### 5.1 Utiliser un téléphone physique
+
+Sur le PC qui héberge Apache, exécuter :
 
 ```powershell
 ipconfig
 ```
 
-Relever l'adresse **IPv4** de la carte Wi-Fi ou Ethernet utilisée par le téléphone. Dans la configuration actuelle, cette adresse est `192.168.1.173`.
+Relever l'adresse IPv4 de la carte Wi-Fi ou Ethernet utilisée.
 
-Le PC et le téléphone doivent être connectés au même réseau local. L'adresse peut changer après un redémarrage du routeur ; si cela arrive, il faut mettre à jour les trois fichiers `linkapi.dart`.
-
-### 4.2 Modifier les trois fichiers Flutter
-
-Dans chacun des fichiers suivants :
-
-```text
-lib/linkapi.dart
-lib/modules/admin/linkapi.dart
-lib/modules/delivery/linkapi.dart
-```
-
-modifier uniquement la ligne `server` pour qu'elle corresponde à l'IP et au port Apache :
+Modifier la constante `server` dans les trois fichiers `linkapi.dart` :
 
 ```dart
-static const String server = "http://ADRESSE_IPV4:PORT/sifonet";
+static const String server = "http://ADRESSE_IPV4:8080/sifonet";
 ```
 
-Exemple actuel :
+Le téléphone et le PC doivent être connectés au même réseau local.
 
-```dart
-static const String server = "http://192.168.1.173:8080/sifonet";
-```
+Le pare-feu Windows doit autoriser les connexions entrantes vers Apache sur le réseau privé.
 
-Toutes les autres URL (`login.php`, `home.php`, `orders/...`, images `upload/...`, etc.) sont dérivées automatiquement de cette constante. Il ne faut donc pas remplacer les URL une par une.
+### 5.2 Utiliser l'émulateur Android
 
-### 4.3 Cas de l'émulateur Android
-
-Si Flutter s'exécute dans l'émulateur Android officiel et que le serveur PHP tourne sur le même PC, utiliser :
+Lorsque l'application s'exécute dans l'émulateur Android officiel et que le serveur PHP fonctionne sur le même PC, utiliser :
 
 ```text
 http://10.0.2.2:8080/sifonet
 ```
 
-`10.0.2.2` représente le PC hôte depuis l'émulateur Android. Cette adresse n'est pas valable pour un téléphone physique.
+`10.0.2.2` est l'adresse spéciale permettant à l'émulateur Android d'accéder à la machine hôte.
 
-### 4.4 Cas d'un téléphone physique
+Cette adresse ne doit pas être utilisée sur un téléphone physique.
 
-Utiliser l'IPv4 réelle du PC, par exemple :
+### 5.3 Cohérence des trois modules
+
+Les trois fichiers `linkapi.dart` doivent pointer vers le même Backend :
+
+- application client ;
+- application administration ;
+- application livraison.
+
+Les routes PHP et les chemins des images sont construits à partir de la constante de serveur. Il est donc important de conserver une configuration cohérente.
+
+## 6. Configuration Android et HTTP local
+
+En développement, l'API locale utilise HTTP :
 
 ```text
-http://192.168.1.173:8080/sifonet
+http://ADRESSE_IPV4:8080/sifonet
 ```
 
-Autoriser Apache dans le pare-feu Windows pour les réseaux privés. Le téléphone doit pouvoir atteindre le port `8080` depuis le même réseau.
+Vérifier dans le manifeste Android de `mobile/` les permissions réseau et la configuration autorisant le trafic HTTP en développement.
 
-## 5. Autorisations Android et HTTP local
+Pour une version destinée à la production :
 
-Le manifeste Android contient déjà :
+- utiliser HTTPS ;
+- éviter de conserver une autorisation HTTP globale ;
+- limiter les communications non chiffrées aux seuls besoins de développement.
 
-- la permission `INTERNET` ;
-- `android:usesCleartextTraffic="true"` pour autoriser les URL HTTP locales.
+## 7. Configuration facultative d'Ollama
 
-Cette autorisation est utile en développement, car l'API locale n'utilise pas encore HTTPS. Elle ne doit pas être conservée telle quelle pour une version publique hébergée en production : la production doit utiliser HTTPS et cette autorisation peut alors être supprimée ou restreinte.
+Le projet comprend un module d'intelligence artificielle pouvant utiliser Ollama.
 
-## 6. Configuration facultative d'Ollama
-
-Le module d'intelligence artificielle peut utiliser Ollama. L'adresse par défaut actuelle est :
+L'adresse locale précédemment documentée est :
 
 ```text
 http://192.168.1.186:11434
 ```
 
-Pour le fonctionnement local :
+Le modèle précédemment utilisé est :
 
-1. installer Ollama sur le PC qui exécute le modèle ;
-2. installer le modèle attendu, actuellement `phi3:mini` ;
-3. rendre Ollama accessible sur le réseau local si Flutter tourne sur un autre appareil ;
-4. renseigner l'adresse Ollama dans l'écran de configuration de l'administration ;
-5. utiliser le bouton de test de connexion.
+```text
+phi3:mini
+```
 
-Le module d'administration mémorise cette adresse dans `SharedPreferences`. Pour revenir à la valeur par défaut, utiliser l'option de réinitialisation dans l'écran de configuration Ollama.
+Cette configuration est facultative et doit être vérifiée sur la machine qui héberge réellement Ollama.
 
-Si l'application et Ollama tournent sur le même émulateur/PC, adapter l'adresse comme pour l'API. Une adresse `localhost` utilisée depuis un téléphone désigne le téléphone lui-même, pas le PC.
+Pour utiliser ce service :
 
-## 7. Google Maps et clé de directions
+1. installer Ollama ;
+2. télécharger le modèle requis ;
+3. vérifier que le service fonctionne ;
+4. configurer l'adresse dans l'écran prévu à cet effet dans l'administration ;
+5. tester la connexion.
 
-La clé Google Maps Android est déclarée dans le manifeste Android. Le module livraison accepte également une clé Directions au moment de l'exécution :
+Depuis un téléphone physique, `localhost` désigne le téléphone lui-même et non le PC hébergeant Ollama.
+
+## 8. Google Maps et clé Directions
+
+Le module de livraison peut utiliser une clé Google Directions au lancement de Flutter.
+
+Exemple :
 
 ```powershell
 flutter run --dart-define=GOOGLE_DIRECTIONS_API_KEY=VOTRE_CLE
 ```
 
-Pour la production, créer des restrictions de clé par application Android et par API Google utilisée. Éviter de publier une clé non restreinte dans le dépôt.
+Ne jamais remplacer cette valeur fictive par une véritable clé dans un fichier destiné à être publié sur GitHub.
 
-## 8. Lancer et tester l'application
+Pour la production, appliquer des restrictions adaptées à l'application Android et aux API Google utilisées.
 
-Depuis la racine du projet :
+## 9. Lancer l'application Flutter
+
+Ouvrir un terminal dans le dossier :
+
+```text
+Sifonet/mobile
+```
+
+Exécuter :
 
 ```powershell
 flutter clean
@@ -256,148 +316,200 @@ flutter devices
 flutter run
 ```
 
-Pour vérifier d'abord l'API depuis le PC serveur :
+Pour générer une version Android de production :
 
-```text
-http://localhost:8080/sifonet/test.php
+```powershell
+flutter build apk --release
 ```
 
-Puis vérifier depuis le téléphone ou l'émulateur l'adresse correspondant à son cas réseau. Une réponse JSON confirme que PHP est atteint ; une erreur de connexion à la base indique généralement un mauvais port, un mauvais nom de base ou des identifiants incorrects dans `connect.php`.
+La configuration de publication doit être préparée séparément, notamment pour la signature de l'application.
 
-Checklist fonctionnelle :
+## 10. Vérifier le fonctionnement de l'API
 
-- l'écran d'accueil affiche les catégories et les produits ;
-- les images sous `upload/` s'affichent ;
-- l'inscription et la connexion fonctionnent ;
-- l'ajout au panier et le passage de commande fonctionnent ;
-- la connexion administration fonctionne ;
-- la connexion livraison et la mise à jour d'une commande fonctionnent ;
-- l'envoi d'e-mail est testé séparément, car il dépend des identifiants SMTP ;
-- la carte et, si nécessaire, Ollama sont testés séparément.
+Avant de tester l'application mobile, vérifier que le serveur Apache répond.
 
-## 9. Résolution des problèmes fréquents
+Depuis le PC :
 
-### `Connection refused` ou délai dépassé
+```text
+http://localhost:8080/sifonet/
+```
 
-Vérifier dans cet ordre :
+Cette adresse permet de vérifier l'accès au répertoire de l'API, mais ne garantit pas que toutes les routes fonctionnent.
 
-1. Apache est démarré ;
-2. le port est bien `8080` ;
-3. l'IP utilisée par Flutter est l'IPv4 actuelle du PC ;
-4. le téléphone et le PC sont sur le même réseau ;
-5. le pare-feu Windows autorise Apache ;
-6. l'émulateur utilise `10.0.2.2` et non l'IP du téléphone.
+Le fichier `test.php` mentionné dans une ancienne version de ce guide n'est pas confirmé dans l'arborescence actuelle du Backend. Ne pas l'utiliser comme test obligatoire.
 
-### Erreur `Database Connection Error`
+Pour vérifier une fonctionnalité, utiliser une route existante et appropriée, en évitant les routes qui créent, modifient ou suppriment des données.
+
+### 10.1 Checklist fonctionnelle
+
+- [ ] L'API PHP est accessible depuis le PC.
+- [ ] La connexion à MySQL fonctionne.
+- [ ] Les catégories et les produits s'affichent.
+- [ ] Les images du dossier `upload/` sont accessibles.
+- [ ] L'inscription et la connexion fonctionnent.
+- [ ] Le panier fonctionne.
+- [ ] Le passage d'une commande fonctionne.
+- [ ] La connexion administration fonctionne.
+- [ ] La connexion livraison fonctionne.
+- [ ] Les changements d'état des commandes fonctionnent.
+- [ ] L'envoi des e-mails est testé séparément.
+- [ ] Les fonctionnalités Google Maps sont testées si elles sont utilisées.
+- [ ] Ollama est testé séparément si le module IA est activé.
+
+## 11. Résolution des problèmes fréquents
+
+### 11.1 `Connection refused` ou délai dépassé
 
 Vérifier :
 
+1. Apache est démarré ;
+2. le port HTTP est correct ;
+3. l'adresse IPv4 du PC est actuelle ;
+4. le téléphone et le PC utilisent le même réseau ;
+5. le pare-feu Windows autorise Apache ;
+6. l'émulateur utilise `10.0.2.2` lorsqu'il communique avec le PC hôte.
+
+### 11.2 Erreur de connexion à la base de données
+
+Vérifier :
+
+- MySQL est démarré ;
 - la base `cgqrzvyracines` existe ;
-- l'import SQL est terminé ;
-- le port MySQL dans `connect.php` est correct (`3306` ou `3307`) ;
-- le mot de passe de l'utilisateur MySQL est correct ;
-- MySQL est démarré dans XAMPP.
+- le fichier `schema.sql` a été importé ;
+- le port configuré dans `connect.php` est `3307` dans l'environnement local actuel ;
+- l'utilisateur MySQL possède les droits nécessaires ;
+- les identifiants correspondent à la configuration locale.
 
-### Les images ne s'affichent pas
+### 11.3 Les images ne s'affichent pas
 
-Vérifier que le dossier suivant existe dans Apache :
+Vérifier que le dossier suivant existe :
 
 ```text
 C:\xampp\htdocs\sifonet\upload
 ```
 
-Puis ouvrir directement une URL d'image générée à partir de `AppLink.imageststatic`. Les répertoires attendus sont notamment `categories/`, `items/` et `producers/`.
+Vérifier également la présence des sous-dossiers d'images utilisés par l'application, notamment :
 
-### Les e-mails ne partent pas
-
-La fonction d'envoi lit le mot de passe SMTP depuis la variable d'environnement `SIFONET_SMTP_PASS`. Configurer cette variable dans l'environnement Apache/PHP, puis redémarrer Apache. Ne pas écrire le mot de passe SMTP dans Git.
-
-## 10. Retour futur vers un hébergement en ligne
-
-Le retour à l'hébergement se fait en trois étapes indépendantes : base de données, API PHP, puis Flutter.
-
-### 10.1 Base de données distante
-
-Sur l'hébergeur :
-
-1. créer une base MySQL distante ;
-2. créer un utilisateur dédié avec un mot de passe fort ;
-3. attribuer uniquement les droits nécessaires à cette base ;
-4. importer `docs/cgqrzvyracines.sql` ;
-5. noter l'hôte, le port, le nom de base, l'utilisateur et le mot de passe.
-
-Dans `connect.php`, remplacer les paramètres locaux par ceux fournis par l'hébergeur :
-
-```php
-$dsn = "mysql:host=HOTE_MYSQL;port=PORT_MYSQL;dbname=NOM_BASE;charset=utf8mb4";
-$user = "UTILISATEUR_MYSQL";
-$pass = "MOT_DE_PASSE_MYSQL";
+```text
+categories/
+items/
+producers/
 ```
 
-Certains hébergeurs utilisent un hôte différent de `localhost` et un nom de base préfixé par le compte. Il faut reprendre exactement les valeurs de leur panneau de contrôle.
+Les chemins d'accès doivent correspondre aux URL construites dans le module Flutter.
 
-### 10.2 API PHP distante
+### 11.4 Les e-mails ne sont pas envoyés
 
-Copier le contenu de `docs/sifonet` vers le répertoire public du domaine, par exemple :
+Le Backend utilise PHPMailer et SMTP.
+
+Le mot de passe SMTP est lu depuis la variable d'environnement :
+
+```text
+SIFONET_SMTP_PASS
+```
+
+Il faut configurer cette variable dans l'environnement auquel le processus Apache/PHP a accès, puis redémarrer Apache si nécessaire.
+
+Ne pas inscrire le mot de passe SMTP dans le code source ou dans le dépôt Git.
+
+### 11.5 Le module IA ne se connecte pas
+
+Vérifier :
+
+- qu'Ollama est démarré ;
+- que le modèle demandé est installé ;
+- que l'adresse IP et le port sont corrects ;
+- que le service est accessible depuis l'appareil qui effectue la requête.
+
+## 12. Retour vers un hébergement en ligne
+
+Le déploiement en production comprend trois étapes : base de données, Backend PHP et application Flutter.
+
+### 12.1 Base de données distante
+
+Sur l'hébergement :
+
+1. créer une base MySQL ;
+2. créer un utilisateur dédié ;
+3. attribuer les droits nécessaires ;
+4. importer la structure de `database/schema.sql` ;
+5. créer ou importer séparément les données initiales nécessaires.
+
+Le fichier `schema.sql` ne constitue pas une sauvegarde complète des données de production.
+
+### 12.2 Backend PHP distant
+
+Déployer le contenu de `backend/` dans le répertoire prévu par l'hébergeur.
+
+Exemple d'URL :
 
 ```text
 https://api.exemple.com/sifonet
 ```
 
-Tester d'abord `test.php`, puis une route non destructive. Vérifier aussi que `upload/` est accessible en lecture et que les répertoires d'images sont présents.
+Configurer la connexion MySQL avec les paramètres fournis par l'hébergeur.
 
-Avant la mise en ligne :
+Avant la mise en production :
 
-- supprimer ou désactiver l'affichage des détails d'erreur SQL ;
-- utiliser HTTPS ;
-- configurer le mot de passe SMTP par variable d'environnement ;
-- restreindre `Access-Control-Allow-Origin` au domaine nécessaire si l'API est appelée par un client web ;
-- créer une sauvegarde de la base et du dossier `upload/`.
+- activer HTTPS ;
+- ne pas afficher les détails des erreurs SQL aux utilisateurs ;
+- protéger les identifiants SMTP ;
+- vérifier les permissions des dossiers d'upload ;
+- restreindre les origines CORS si nécessaire ;
+- sauvegarder la base et les fichiers téléversés ;
+- tester les routes de l'API.
 
-### 10.3 Flutter vers l'API distante
+### 12.3 Application Flutter
 
-Dans les trois fichiers `linkapi.dart`, remplacer la valeur locale par l'URL HTTPS de production :
+Dans les trois fichiers `linkapi.dart`, remplacer l'adresse locale par l'adresse HTTPS de production :
 
 ```dart
 static const String server = "https://api.exemple.com/sifonet";
 ```
 
-Faire le même changement dans les trois modules. Comme toutes les routes sont dérivées de `server`, les chemins PHP restent identiques.
+Vérifier que les trois modules utilisent la même adresse de production.
 
-Pour la version de production Android :
-
-- utiliser HTTPS partout ;
-- retirer `android:usesCleartextTraffic="true"` si aucune URL HTTP n'est nécessaire ;
-- vérifier les clés Google et Firebase avec les restrictions de production ;
-- reconstruire l'application avec `flutter build apk --release` ou le format de publication voulu ;
-- tester sur un appareil ne se trouvant pas sur le réseau local.
-
-## 11. Procédure de bascule recommandée
-
-Conserver deux valeurs documentées et ne jamais mélanger leurs paramètres :
-
-| Élément | Local | Production |
-|---|---|---|
-| API Flutter | `http://IP_LOCALE:8080/sifonet` | `https://api.exemple.com/sifonet` |
-| Base MySQL | `127.0.0.1:3306` ou `3307` | hôte fourni par l'hébergeur |
-| HTTP | autorisé pour le test local | HTTPS uniquement |
-| Ollama | IP locale et port `11434` | serveur sécurisé ou désactivé |
-| E-mail | SMTP de test ou compte dédié | secret SMTP de production |
-
-Après chaque bascule :
-
-1. tester `test.php` ;
-2. tester la connexion client ;
-3. tester l'administration ;
-4. tester le rôle livraison ;
-5. tester une image, un panier et une commande ;
-6. consulter les journaux Apache et PHP en cas d'erreur ;
-7. vérifier que l'application ne contient plus l'ancienne IP locale.
-
-Pour retrouver les références locales dans le projet :
+Construire ensuite l'application :
 
 ```powershell
-rg "192\.168\.|10\.0\.2\.2|localhost|:8080|:3307" lib docs/sifonet
+flutter build apk --release
 ```
 
-Cette recherche doit être effectuée avant une publication afin d'éviter qu'une fonctionnalité secondaire continue d'appeler le réseau local.
+Tester la version publiée sur un appareil extérieur au réseau local.
+
+## 13. Comparaison entre environnement local et production
+
+| Élément       | Environnement local                 | Production                        |
+| ------------- | ----------------------------------- | --------------------------------- |
+| API           | `http://IP_LOCALE:8080/sifonet`     | `https://api.exemple.com/sifonet` |
+| Hôte MySQL    | `127.0.0.1`                         | Hôte de l'hébergeur               |
+| Port MySQL    | `3307`                              | Port fourni par l'hébergeur       |
+| Base          | `cgqrzvyracines`                    | Base distante                     |
+| Protocole API | HTTP pour les tests locaux          | HTTPS                             |
+| SMTP          | Compte de test configuré localement | Identifiants protégés             |
+| Ollama        | Service local facultatif            | Service sécurisé ou désactivé     |
+
+## 14. Bonnes pratiques pour contribuer au projet
+
+Avant de publier une modification :
+
+1. tester la fonctionnalité concernée ;
+2. vérifier les chemins et les URL ;
+3. ne pas publier de mots de passe, clés privées ou identifiants ;
+4. ne pas publier de données personnelles ou de sauvegardes de production ;
+5. conserver les fichiers de configuration locaux hors du dépôt ;
+6. documenter les nouvelles routes et fonctionnalités ;
+7. vérifier que les modifications sont limitées aux fichiers concernés.
+
+Pour rechercher les anciennes adresses IP et les configurations locales dans le projet, utiliser depuis la racine du dépôt :
+
+```powershell
+rg "192\.168\.|10\.0\.2\.2|localhost|:8080|:3307" mobile backend docs
+```
+
+Les résultats doivent être examinés avant une publication. Certaines adresses peuvent être des exemples ou des paramètres facultatifs et ne doivent pas être remplacées automatiquement.
+
+---
+
+**Dépôt GitHub :**
+[https://github.com/abidisaif/Sifonet](https://github.com/abidisaif/Sifonet)
