@@ -90,3 +90,6 @@ app.*.map.json
 # Production database exports - excluded until sanitized
 /database/*.sql
 /docs/*.sql
+
+# Generated translation audit report
+/tools/translation_audit_result.json

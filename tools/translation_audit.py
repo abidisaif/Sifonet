@@ -1,94 +1,118 @@
-import os, re, json, sys
-root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-used_keys = set()
-pattern_double = re.compile(r'"([^"\\]+)"\s*\.tr')
-pattern_single = re.compile(r"'([^'\\]+)'\s*\.tr")
-# gather used keys
-for dirpath, dirnames, filenames in os.walk(os.path.join(root, 'lib')):
-    for fname in filenames:
-        if not fname.endswith('.dart'):
-            continue
-        path = os.path.join(dirpath, fname)
+
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LIB_DIR = ROOT / "mobile" / "lib"
+OUTPUT_FILE = Path(__file__).resolve().parent / "translation_audit_result.json"
+
+PATTERNS = [
+    re.compile(r'"([^"\\]+)"\s*\.tr'),
+    re.compile(r"'([^'\\]+)'\s*\.tr"),
+]
+
+LANG_BLOCK_RE = re.compile(r'"([a-z]{2})"\s*:\s*\{')
+KEY_RE = re.compile(r'"([^"\\]+)"\s*:\s*"')
+
+
+def collect_used_keys():
+    used_keys = set()
+
+    for dart_file in LIB_DIR.rglob("*.dart"):
         try:
-            text = open(path, 'r', encoding='utf-8').read()
-        except Exception as e:
+            content = dart_file.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
             continue
-        for m in pattern_double.finditer(text):
-            used_keys.add(m.group(1))
-        for m in pattern_single.finditer(text):
-            used_keys.add(m.group(1))
 
-# gather translations
-translation_files = []
-for dirpath, dirnames, filenames in os.walk(os.path.join(root, 'lib')):
-    for fname in filenames:
-        if fname == 'translation.dart':
-            translation_files.append(os.path.join(dirpath, fname))
+        for pattern in PATTERNS:
+            used_keys.update(pattern.findall(content))
 
-translations = {}
-lang_block_re = re.compile(r'\s*"([a-z]{2})"\s*:\s*{')
-key_re = re.compile(r'\s*"([^"\\]+)"\s*:\s*"')
-for tf in translation_files:
-    try:
-        text = open(tf, 'r', encoding='utf-8').read()
-    except Exception as e:
-        continue
-    pos = 0
-    while True:
-        m = lang_block_re.search(text, pos)
-        if not m:
-            break
-        lang = m.group(1)
-        start = m.end()
-        # find matching closing brace for this language block
-        brace = 1
-        i = start
-        keys = set()
-        while i < len(text) and brace > 0:
-            ch = text[i]
-            if ch == '{':
-                brace += 1
-            elif ch == '}':
-                brace -= 1
-            i += 1
-        block = text[start:i]
-        for km in key_re.finditer(block):
-            keys.add(km.group(1))
-        if lang in translations:
-            translations[lang].update(keys)
-        else:
-            translations[lang] = keys
-        pos = i
+    return used_keys
 
-# aggregate
-all_defined = set()
-for kset in translations.values():
-    all_defined.update(kset)
 
-undefined_used = sorted([k for k in used_keys if k not in all_defined])
-missing_per_lang = {}
-for lang, keys in translations.items():
-    missing = sorted([k for k in used_keys if k not in keys])
-    missing_per_lang[lang] = {
-        'defined_count': len(keys),
-        'missing_count': len(missing),
-        'missing_keys_sample': missing[:200]
+def collect_translations():
+    translations = {}
+
+    for translation_file in LIB_DIR.rglob("translation.dart"):
+        try:
+            content = translation_file.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+
+        position = 0
+
+        while True:
+            match = LANG_BLOCK_RE.search(content, position)
+            if not match:
+                break
+
+            language = match.group(1)
+            start = match.end()
+            brace_count = 1
+            index = start
+
+            while index < len(content) and brace_count > 0:
+                if content[index] == "{":
+                    brace_count += 1
+                elif content[index] == "}":
+                    brace_count -= 1
+                index += 1
+
+            block = content[start:index]
+            keys = set(KEY_RE.findall(block))
+
+            translations.setdefault(language, set()).update(keys)
+            position = index
+
+    return translations
+
+
+def main():
+    if not LIB_DIR.is_dir():
+        raise SystemExit(f"Flutter lib directory not found: {LIB_DIR}")
+
+    used_keys = collect_used_keys()
+    translations = collect_translations()
+
+    all_defined = set().union(*translations.values()) if translations else set()
+
+    missing_per_lang = {}
+
+    for language, keys in sorted(translations.items()):
+        missing = sorted(used_keys - keys)
+
+        missing_per_lang[language] = {
+            "defined_count": len(keys),
+            "missing_count": len(missing),
+            "missing_keys": missing,
+        }
+
+    report = {
+        "project": "Sifonet",
+        "source_directory": "mobile/lib",
+        "used_keys_count": len(used_keys),
+        "translations_languages": sorted(translations.keys()),
+        "missing_per_lang": missing_per_lang,
+        "undefined_used_keys": sorted(used_keys - all_defined),
     }
 
-out = {
-    'workspace_root': root,
-    'translation_files': translation_files,
-    'used_keys_count': len(used_keys),
-    'used_keys_sample': sorted(list(used_keys))[:200],
-    'translations_languages': list(translations.keys()),
-    'missing_per_lang': missing_per_lang,
-    'undefined_used_keys': undefined_used,
-}
-open(os.path.join(root, 'tools', 'translation_audit_result.json'), 'w', encoding='utf-8').write(json.dumps(out, ensure_ascii=False, indent=2))
-print('WROTE', os.path.join(root, 'tools', 'translation_audit_result.json'))
-print('used_keys_count:', len(used_keys))
-print('translations_languages:', list(translations.keys()))
-print('undefined_used_keys_count:', len(undefined_used))
-if len(undefined_used) > 0:
-    print('undefined_used_keys_sample:', undefined_used[:50])
+    OUTPUT_FILE.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
 
+    print(f"Report written to: {OUTPUT_FILE.relative_to(ROOT)}")
+    print(f"Used translation keys: {len(used_keys)}")
+    print(f"Languages: {', '.join(sorted(translations.keys()))}")
+    print(f"Undefined keys: {len(report['undefined_used_keys'])}")
+
+    for language, result in missing_per_lang.items():
+        print(
+            f"{language}: {result['missing_count']} missing "
+            f"out of {result['defined_count']} defined keys"
+        )
+
+
+if __name__ == "__main__":
+    main()
