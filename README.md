@@ -1,16 +1,56 @@
-# sifonet
+# Sifonet
 
-A new Flutter project.
+**A Flutter-Based E-Commerce Application**
 
-## Getting Started
+Sifonet is an e-commerce application developed as a graduation project for the **Mastère Professionnel en Cybernétique & Marketing**.
 
-This project is a starting point for a Flutter application.
+The project explores the integration of mobile application development, digital commerce, and backend technologies to provide an online shopping experience.
 
-A few resources to get you started if this is your first Flutter project:
+## Project Overview
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+Sifonet aims to provide a platform connecting customers with products and facilitating the online shopping process through a mobile application.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Technologies
+
+- Flutter and Dart
+- PHP Backend
+- MySQL Database
+- Android Studio
+- Visual Studio Code
+- XAMPP
+
+## Repository Structure
+
+```text
+Sifonet/
+├── mobile/
+├── backend/
+├── database/
+├── docs/
+└── tools/
+```
+
+## Main Objectives
+
+- Develop a mobile e-commerce application.
+- Connect the mobile application to a PHP backend.
+- Manage application data using MySQL.
+- Explore digital commerce solutions and mobile technologies.
+
+## Academic Background
+
+Sifonet was initially developed as a graduation project within the Professional Master's program in Cybernetics & Marketing.
+
+The repository is maintained to document the project, improve its architecture, and explore future development opportunities.
+
+## Documentation
+
+Project documentation and setup instructions are available in the `docs/` directory.
+
+## Contributions
+
+Contributions, suggestions, and technical feedback are welcome.
+
+## License
+
+This project is licensed under the MIT License.
